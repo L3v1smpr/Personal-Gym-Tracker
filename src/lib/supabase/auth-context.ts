@@ -34,9 +34,7 @@ export async function requireAuthenticatedContext(): Promise<{
     const defaultName =
       (typeof user.user_metadata?.display_name === "string"
         ? user.user_metadata.display_name
-        : null) ||
-      user.email?.split("@")[0] ||
-      "Atleta";
+        : null) || "Atleta";
 
     const { data: inserted } = await supabase
       .from("profiles")
@@ -50,13 +48,18 @@ export async function requireAuthenticatedContext(): Promise<{
   if (!profile) {
     profile = {
       id: user.id,
-      display_name: user.email?.split("@")[0] ?? "Atleta",
+      display_name: "Atleta",
       bodyweight_kg: null,
       preferred_unit: "kg",
       default_rest_seconds: 90,
       theme: "dark",
       onboarding_completed: false,
       plan_tier: "free",
+      privacy_policy_version: null,
+      privacy_consent_at: null,
+      health_data_consent: false,
+      health_data_consent_at: null,
+      data_processing_blocked: false,
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     };

@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import type { Database } from "@/types/database";
 import { getSupabasePublicEnv, isSupabaseConfigured } from "@/lib/env";
 
-const PUBLIC_PATHS = ["/", "/login", "/registro", "/auth/callback"];
+const PUBLIC_PATHS = ["/", "/login", "/registro", "/privacidad", "/auth/callback"];
 
 function isPublicPath(pathname: string): boolean {
   return PUBLIC_PATHS.some(

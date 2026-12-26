@@ -9,8 +9,9 @@ Toda la interfaz, validaciones, catálogo base y reportes PDF están en **españ
 ## Arquitectura
 
 - **Frontend:** Next.js 16 App Router (`src/app`), React 19, Tailwind CSS v4, primitivos accesibles Radix UI (`src/components/ui`), tipografía `Inter` con `tabular-nums`, modo oscuro por defecto y modo claro.
-- **Backend y Datos:** Supabase PostgreSQL con 8 tablas protegidas por **Row Level Security (`auth.uid() = user_id`)**, trigger de perfil automático y RPC `get_last_exercise_sets` para sobrecarga progresiva.
-- **Sesión y Rutas:** `src/proxy.ts` (convención oficial de Next.js 16) refresca cookies de Supabase SSR y protege las rutas privadas sin bloquear `/` ni `/login`.
+- **Backend y Datos:** Supabase PostgreSQL con 9 tablas protegidas por **Row Level Security (`auth.uid() = user_id`)**, trigger de perfil automático, bitácora de consentimientos `privacy_consent_logs` (Ley N° 21.719 de Chile), RPC `delete_my_account` y RPC `get_last_exercise_sets` para sobrecarga progresiva.
+- **Privacidad (Ley N° 21.719 Chile):** Política pública en `/privacidad`, consentimientos separados sin casillas premarcadas en `/registro` y ejercicio directo de derechos **ARCOP + Bloqueo** en `/perfil` (`/api/privacy/export`, `/api/privacy/consent`, `/api/privacy/account`).
+- **Sesión y Rutas:** `src/proxy.ts` (convención oficial de Next.js 16) refresca cookies de Supabase SSR y protege las rutas privadas sin bloquear `/`, `/login`, `/registro` ni `/privacidad`.
 - **MoveKit 3D desacoplado:** Patrón Adapter (`ExerciseMediaProvider` -> `MoveKitProvider` en `src/services/media/`) consumido exclusivamente desde el servidor y Route Handlers (`/api/exercises/[id]/media` y `/api/exercises/media/batch`), con caché opcional en `exercise_media_cache` y fallback anatómico SVG interactivo (`AnatomicalFallback`).
 - **PWA Offline:** `public/manifest.json`, íconos PNG (`192`, `512`, `maskable-512`, `apple-touch-icon`), Service Worker (`public/sw.js`) con caché `cache-first` para `/movekit/*` y cola de sincronización offline en IndexedDB + `localStorage` (`src/lib/offline/session-store.ts`).
 - **Reportes PDF:** Endpoint autenticado `POST /api/reports/data` + renderizado vectorial cliente con `@react-pdf/renderer` (`WorkoutReportDocument`) en formato A4 editorial.
@@ -28,15 +29,16 @@ Toda la interfaz, validaciones, catálogo base y reportes PDF están en **españ
 │   └── sw.js                 # Service Worker resiliente para gimnasio
 ├── supabase/migrations/
 │   ├── 20261226000001_initial_schema.sql
-│   └── 20261226000002_seed_exercises.sql  # 58 ejercicios curados ES/EN
+│   ├── 20261226000002_seed_exercises.sql    # 58 ejercicios curados ES/EN
+│   └── 20261226000003_ley_21719_privacy.sql # Consentimientos y supresión (Ley 21.719)
 ├── src/
-│   ├── app/                  # Rutas App Router (/hoy, /rutinas, /ejercicios, /entrenar, /progreso, /exportar, /perfil)
+│   ├── app/                  # Rutas App Router (/hoy, /rutinas, /ejercicios, /entrenar, /progreso, /exportar, /perfil, /privacidad)
 │   ├── components/           # UI Radix, ejercicios, rutinas, tracker activo, TV player, analítica, PDF, PWA
-│   ├── lib/                  # Env, Supabase SSR/Browser/Admin, offline store, métricas Epley/RIR, PDF
+│   ├── lib/                  # Env, Supabase SSR/Browser/Admin, privacidad, offline store, métricas Epley/RIR, PDF
 │   ├── services/             # MoveKit Adapter + servicios de ejercicios, rutinas, sesiones y analítica
 │   ├── types/                # Tipos estrictos Database y dominio
 │   └── proxy.ts              # Proxy de sesión de Next.js 16
-└── tests/                    # Pruebas unitarias (métricas, MoveKit, PDF)
+└── tests/                    # Pruebas unitarias (métricas, MoveKit, PDF, privacidad)
 ```
 
 ---
@@ -47,6 +49,7 @@ Toda la interfaz, validaciones, catálogo base y reportes PDF están en **españ
 2. Ve a **SQL Editor** y ejecuta en orden:
    - `supabase/migrations/20261226000001_initial_schema.sql`
    - `supabase/migrations/20261226000002_seed_exercises.sql` (inserta **58 ejercicios globales**, idempotente).
+   - `supabase/migrations/20261226000003_ley_21719_privacy.sql` (añade control de consentimientos auditables y RPC `delete_my_account` conforme a la Ley N° 21.719 de Chile, idempotente).
 3. En **Authentication → Providers**, verifica que **Email** esté activo. Si deseas habilitar Google OAuth, actívalo e indica la URL de callback de Supabase en Google Cloud Console.
 4. En **Authentication → URL Configuration**:
    - **Site URL:** `http://localhost:3000` (o tu dominio de producción en Vercel).

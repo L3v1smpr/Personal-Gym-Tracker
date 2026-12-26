@@ -46,6 +46,11 @@ export interface Database {
           theme: ThemePreference;
           onboarding_completed: boolean;
           plan_tier: "free" | "pro" | "coach";
+          privacy_policy_version?: string | null;
+          privacy_consent_at?: string | null;
+          health_data_consent?: boolean;
+          health_data_consent_at?: string | null;
+          data_processing_blocked?: boolean;
           created_at: string;
           updated_at: string;
         };
@@ -58,6 +63,11 @@ export interface Database {
           theme?: ThemePreference;
           onboarding_completed?: boolean;
           plan_tier?: "free" | "pro" | "coach";
+          privacy_policy_version?: string | null;
+          privacy_consent_at?: string | null;
+          health_data_consent?: boolean;
+          health_data_consent_at?: string | null;
+          data_processing_blocked?: boolean;
           created_at?: string;
           updated_at?: string;
         };
@@ -70,6 +80,11 @@ export interface Database {
           theme?: ThemePreference;
           onboarding_completed?: boolean;
           plan_tier?: "free" | "pro" | "coach";
+          privacy_policy_version?: string | null;
+          privacy_consent_at?: string | null;
+          health_data_consent?: boolean;
+          health_data_consent_at?: string | null;
+          data_processing_blocked?: boolean;
           created_at?: string;
           updated_at?: string;
         };
@@ -492,6 +507,33 @@ export interface Database {
           },
         ];
       };
+      privacy_consent_logs: {
+        Row: {
+          id: string;
+          user_id: string;
+          consent_type: "general_account" | "health_wellness_metrics" | "processing_block";
+          granted: boolean;
+          policy_version: string;
+          recorded_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          consent_type: "general_account" | "health_wellness_metrics" | "processing_block";
+          granted: boolean;
+          policy_version: string;
+          recorded_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          consent_type?: "general_account" | "health_wellness_metrics" | "processing_block";
+          granted?: boolean;
+          policy_version?: string;
+          recorded_at?: string;
+        };
+        Relationships: [];
+      };
     };
     Views: Record<string, never>;
     Functions: {
@@ -516,6 +558,10 @@ export interface Database {
           rpe: number | null;
         }[];
       };
+      delete_my_account: {
+        Args: Record<string, never>;
+        Returns: undefined;
+      };
     };
     Enums: {
       unit_preference: UnitPreference;
@@ -532,6 +578,7 @@ export interface Database {
 }
 
 export type ProfileRow = Database["public"]["Tables"]["profiles"]["Row"];
+export type PrivacyConsentLogRow = Database["public"]["Tables"]["privacy_consent_logs"]["Row"];
 export type ExerciseRow = Database["public"]["Tables"]["exercises"]["Row"];
 export type ExerciseMediaCacheRow = Database["public"]["Tables"]["exercise_media_cache"]["Row"];
 export type WorkoutTemplateRow = Database["public"]["Tables"]["workout_templates"]["Row"];

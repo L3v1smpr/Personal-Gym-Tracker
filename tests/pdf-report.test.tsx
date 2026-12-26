@@ -7,7 +7,7 @@ import { WorkoutReportDocument } from "../src/lib/pdf/workout-report-document";
 
 test("WorkoutReportDocument genera un PDF vectorial válido en español con caracteres acentuados", async () => {
   const data = buildWorkoutReportData({
-    athleteName: "Elvis Peña",
+    athleteName: "Atleta Demostración",
     unit: "kg",
     fallbackBodyweightKg: 76,
     filters: {

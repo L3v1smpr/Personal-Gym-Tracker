@@ -1,10 +1,10 @@
 "use client";
 
 import * as React from "react";
-import { useRouter } from "next/navigation";
 import { Loader2, Moon, Sun } from "lucide-react";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/client";
+import { formatSupabaseDbErrorEs } from "@/lib/supabase/auth-errors";
 import type { ProfileRow, ThemePreference, UnitPreference } from "@/types/database";
 import { createStarterTemplates } from "@/services/workouts/starter-templates";
 import { useTheme } from "@/components/layout/theme-provider";
@@ -33,7 +33,6 @@ const onboardingSchema = z.object({
 });
 
 export function OnboardingForm({ profile }: { profile: ProfileRow }) {
-  const router = useRouter();
   const { setTheme } = useTheme();
   const { toast } = useToast();
 
@@ -88,7 +87,7 @@ export function OnboardingForm({ profile }: { profile: ProfileRow }) {
         });
 
       if (updateError) {
-        setError("No se pudo guardar tu perfil. Verifica tu conexión.");
+        setError(formatSupabaseDbErrorEs(updateError, "No se pudo guardar tu perfil."));
         return;
       }
 
@@ -110,10 +109,16 @@ export function OnboardingForm({ profile }: { profile: ProfileRow }) {
         description: "Todo listo para empezar tu primer entrenamiento.",
         variant: "success",
       });
-      router.push("/hoy");
-      router.refresh();
-    } catch {
-      setError("Ocurrió un error al completar tu configuración.");
+      // Recarga completa para refrescar el contexto de perfil en el layout protegido
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+      window.location.assign("/hoy");
+    } catch (err) {
+      setError(
+        formatSupabaseDbErrorEs(
+          { message: err instanceof Error ? err.message : "" },
+          "Ocurrió un error al completar tu configuración."
+        )
+      );
     } finally {
       setSaving(false);
     }

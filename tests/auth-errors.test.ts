@@ -1,6 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { formatSupabaseAuthErrorEs } from "../src/lib/supabase/auth-errors";
+import {
+  formatSupabaseAuthErrorEs,
+  formatSupabaseDbErrorEs,
+  isSupabaseSchemaMissingError,
+} from "../src/lib/supabase/auth-errors";
+import { normalizeSupabaseUrl } from "../src/lib/env";
 
 test("mapea usuario ya existente por mensaje y por código", () => {
   assert.equal(
@@ -126,5 +131,89 @@ test("fallback preserva el código y mensaje real sin ocultarlo", () => {
   assert.equal(
     formatSupabaseAuthErrorEs({}, "login"),
     "No se pudo iniciar sesión. Verifica tus credenciales."
+  );
+});
+
+test("isSupabaseSchemaMissingError detecta tablas y columnas faltantes", () => {
+  assert.equal(isSupabaseSchemaMissingError({ code: "PGRST205" }), true);
+  assert.equal(isSupabaseSchemaMissingError({ code: "42P01" }), true);
+  assert.equal(isSupabaseSchemaMissingError({ code: "42703" }), true);
+  assert.equal(isSupabaseSchemaMissingError({ code: "PGRST204" }), true);
+  assert.equal(
+    isSupabaseSchemaMissingError({
+      message: "Could not find the table 'public.profiles' in the schema cache",
+    }),
+    true
+  );
+  assert.equal(
+    isSupabaseSchemaMissingError({ message: 'relation "public.exercises" does not exist' }),
+    true
+  );
+  assert.equal(
+    isSupabaseSchemaMissingError({ code: "42501", message: "permission denied" }),
+    false
+  );
+  assert.equal(isSupabaseSchemaMissingError(null), false);
+});
+
+test("formatSupabaseDbErrorEs traduce errores de esquema, permisos y fallback", () => {
+  const schemaMsg = formatSupabaseDbErrorEs({
+    code: "PGRST205",
+    message: "Could not find the table 'public.profiles' in the schema cache",
+  });
+  assert.match(schemaMsg, /Faltan tablas o columnas/i);
+  assert.match(schemaMsg, /001, 002 y 003/);
+  assert.match(schemaMsg, /PGRST205/);
+
+  const relationMsg = formatSupabaseDbErrorEs({
+    code: "42P01",
+    message: 'relation "public.workout_templates" does not exist',
+  });
+  assert.match(relationMsg, /42P01/);
+
+  const permMsg = formatSupabaseDbErrorEs({
+    code: "42501",
+    message: "permission denied for table profiles",
+  });
+  assert.match(permMsg, /Permiso denegado/i);
+  assert.match(permMsg, /42501/);
+
+  assert.equal(
+    formatSupabaseDbErrorEs(
+      { code: "08006", message: "connection failure" },
+      "No se pudo leer tu perfil."
+    ),
+    "No se pudo leer tu perfil. (08006: connection failure)"
+  );
+  assert.equal(
+    formatSupabaseDbErrorEs(null, "Error genérico."),
+    "Error genérico."
+  );
+});
+
+test("normalizeSupabaseUrl elimina sufijos /rest/v1, /auth/v1 y barras finales", () => {
+  assert.equal(
+    normalizeSupabaseUrl("https://ejemplo.supabase.co/rest/v1/"),
+    "https://ejemplo.supabase.co"
+  );
+  assert.equal(
+    normalizeSupabaseUrl("  https://ejemplo.supabase.co/auth/v1  "),
+    "https://ejemplo.supabase.co"
+  );
+  assert.equal(
+    normalizeSupabaseUrl("https://ejemplo.supabase.co/storage/v1/"),
+    "https://ejemplo.supabase.co"
+  );
+  assert.equal(
+    normalizeSupabaseUrl("https://ejemplo.supabase.co/realtime/v1"),
+    "https://ejemplo.supabase.co"
+  );
+  assert.equal(
+    normalizeSupabaseUrl("https://ejemplo.supabase.co///"),
+    "https://ejemplo.supabase.co"
+  );
+  assert.equal(
+    normalizeSupabaseUrl("https://ejemplo.supabase.co"),
+    "https://ejemplo.supabase.co"
   );
 });

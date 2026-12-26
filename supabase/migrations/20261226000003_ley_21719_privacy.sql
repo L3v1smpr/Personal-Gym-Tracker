@@ -45,8 +45,16 @@ DROP POLICY IF EXISTS "privacy_logs_insert_own" ON public.privacy_consent_logs;
 CREATE POLICY "privacy_logs_insert_own" ON public.privacy_consent_logs
   FOR INSERT WITH CHECK (auth.uid() = user_id);
 
+GRANT USAGE ON SCHEMA public TO anon, authenticated;
 GRANT SELECT, INSERT, UPDATE ON public.profiles TO authenticated;
 GRANT SELECT, INSERT ON public.privacy_consent_logs TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.exercises TO authenticated;
+GRANT SELECT, INSERT, UPDATE ON public.exercise_media_cache TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.workout_templates TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.template_exercises TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.workout_sessions TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.session_exercises TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.workout_sets TO authenticated;
 
 -- 3. Actualizar handle_new_user() para persistir consentimientos del registro
 CREATE OR REPLACE FUNCTION public.handle_new_user()

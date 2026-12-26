@@ -3,8 +3,15 @@ export interface SupabasePublicEnv {
   anonKey: string;
 }
 
+export function normalizeSupabaseUrl(rawUrl: string): string {
+  return rawUrl
+    .trim()
+    .replace(/\/(rest|auth|storage|realtime)\/v1\/?$/i, "")
+    .replace(/\/+$/, "");
+}
+
 export function isSupabaseConfigured(): boolean {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() ?? "";
+  const url = normalizeSupabaseUrl(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "");
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim() ?? "";
   return Boolean(
     url &&
@@ -16,7 +23,7 @@ export function isSupabaseConfigured(): boolean {
 }
 
 export function getSupabasePublicEnv(): SupabasePublicEnv {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() ?? "";
+  const url = normalizeSupabaseUrl(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "");
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim() ?? "";
   if (!url || !anonKey) {
     throw new Error(

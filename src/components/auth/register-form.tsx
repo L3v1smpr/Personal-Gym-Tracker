@@ -2,7 +2,6 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { CheckCircle2, Loader2, Lock, Mail, User } from "lucide-react";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/client";
@@ -35,7 +34,6 @@ const registerSchema = z.object({
 });
 
 export function RegisterForm({ supabaseReady }: { supabaseReady: boolean }) {
-  const router = useRouter();
   const [displayName, setDisplayName] = React.useState("");
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
@@ -96,8 +94,9 @@ export function RegisterForm({ supabaseReady }: { supabaseReady: boolean }) {
       }
 
       if (data.session) {
-        router.push("/onboarding");
-        router.refresh();
+        // Recarga completa para enviar cookies de sesión frescas y evitar carrera con proxy.ts
+        // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+        window.location.assign("/onboarding");
       } else {
         setSuccessMsg(
           "Te enviamos un correo de confirmación. Ábrelo para activar tu cuenta y completar tu perfil."

@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { Loader2, Mail, Lock } from "lucide-react";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/client";
@@ -21,7 +21,6 @@ const loginSchema = z.object({
 });
 
 export function LoginForm({ supabaseReady }: { supabaseReady: boolean }) {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const nextPath = searchParams.get("next") || "/hoy";
 
@@ -55,8 +54,7 @@ export function LoginForm({ supabaseReady }: { supabaseReady: boolean }) {
         setError(formatSupabaseAuthErrorEs(authError, "login"));
         return;
       }
-      router.push(nextPath.startsWith("/") ? nextPath : "/hoy");
-      router.refresh();
+      window.location.assign(nextPath.startsWith("/") ? nextPath : "/hoy");
     } catch (err) {
       setError(
         err instanceof Error && err.message.trim()

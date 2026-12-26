@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { CheckCircle2, Loader2, Lock, Mail, User } from "lucide-react";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/client";
+import { formatSupabaseAuthErrorEs } from "@/lib/supabase/auth-errors";
 import {
   PRIVACY_LAW_REFERENCE,
   PRIVACY_POLICY_VERSION,
@@ -81,11 +82,16 @@ export function RegisterForm({ supabaseReady }: { supabaseReady: boolean }) {
       });
 
       if (signUpError) {
-        setError(
-          signUpError.message.includes("already registered")
-            ? "Este correo ya está registrado. Inicia sesión para continuar."
-            : "No se pudo crear la cuenta. Inténtalo de nuevo."
-        );
+        setError(formatSupabaseAuthErrorEs(signUpError, "signup"));
+        return;
+      }
+
+      if (
+        data.user &&
+        Array.isArray(data.user.identities) &&
+        data.user.identities.length === 0
+      ) {
+        setError("Este correo ya está registrado. Inicia sesión para continuar.");
         return;
       }
 
@@ -97,8 +103,12 @@ export function RegisterForm({ supabaseReady }: { supabaseReady: boolean }) {
           "Te enviamos un correo de confirmación. Ábrelo para activar tu cuenta y completar tu perfil."
         );
       }
-    } catch {
-      setError("Error de red al crear tu cuenta.");
+    } catch (err) {
+      setError(
+        err instanceof Error && err.message.trim()
+          ? formatSupabaseAuthErrorEs({ message: err.message }, "signup")
+          : "Error de red al crear tu cuenta."
+      );
     } finally {
       setLoading(false);
     }

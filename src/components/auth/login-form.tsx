@@ -221,6 +221,11 @@ export function LoginForm({ supabaseReady }: { supabaseReady: boolean }) {
                 Regístrate aquí
               </Link>
             </p>
+            <p className="text-center text-xs text-text-muted">
+              <Link href="/privacidad" className="hover:text-text-secondary hover:underline">
+                Política de Privacidad y derechos de datos (Ley N° 21.719)
+              </Link>
+            </p>
           </CardContent>
         </Card>
       </div>

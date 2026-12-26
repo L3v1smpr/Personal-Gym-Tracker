@@ -111,6 +111,13 @@ export default async function LandingPage() {
           })}
         </section>
       </main>
+
+      <footer className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 border-t border-border px-5 py-6 text-xs text-text-muted sm:px-8">
+        <span>FuerzaLog — Protección de datos bajo Ley N° 21.719 (Chile)</span>
+        <Link href="/privacidad" className="hover:text-text-primary hover:underline">
+          Política de Privacidad y Derechos ARCOP
+        </Link>
+      </footer>
     </div>
   );
 }

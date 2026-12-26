@@ -4,8 +4,14 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, LogOut, Moon, Sun, Trash2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import type { ProfileRow, ThemePreference, UnitPreference } from "@/types/database";
+import type {
+  PrivacyConsentLogRow,
+  ProfileRow,
+  ThemePreference,
+  UnitPreference,
+} from "@/types/database";
 import { useTheme } from "@/components/layout/theme-provider";
+import { PrivacyRightsCard } from "@/components/profile/privacy-rights-card";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -16,9 +22,11 @@ import { useToast } from "@/components/ui/toast";
 export function ProfileSettingsForm({
   profile,
   email,
+  consentLogs = [],
 }: {
   profile: ProfileRow;
   email: string | null;
+  consentLogs?: PrivacyConsentLogRow[];
 }) {
   const router = useRouter();
   const { setTheme } = useTheme();
@@ -251,6 +259,8 @@ export function ProfileSettingsForm({
           </form>
         </CardContent>
       </Card>
+
+      <PrivacyRightsCard profile={profile} initialLogs={consentLogs} />
 
       <Card>
         <CardHeader>

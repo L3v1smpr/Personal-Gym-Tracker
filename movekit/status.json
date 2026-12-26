@@ -1,0 +1,16 @@
+{
+  "generatedBy": "movekit-import",
+  "mode": "sample",
+  "account": "sample",
+  "catalogRevision": "25f618d31980c9ec57f7a416822edd4bfe40dae176912f0bdd154827c64eb50e",
+  "assetsDir": "../public/movekit",
+  "importedAt": "2026-12-26T18:32:21.854Z",
+  "exerciseCount": 12,
+  "fromAccount": 0,
+  "fromSample": 12,
+  "downloaded": 24,
+  "skipped": 0,
+  "missing": [],
+  "readme": "README.md",
+  "rerun": "npx movekit import"
+}

@@ -1,0 +1,56 @@
+{
+  "name": "FuerzaLog — Tracker de Entrenamiento",
+  "short_name": "FuerzaLog",
+  "description": "Aplicación PWA para registrar entrenamientos de fuerza, calistenia y cardio con foco en sobrecarga progresiva.",
+  "lang": "es",
+  "start_url": "/hoy",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0C0E12",
+  "theme_color": "#0C0E12",
+  "categories": ["fitness", "health", "sports"],
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Entrenar hoy",
+      "short_name": "Entrenar",
+      "description": "Ir al inicio rápido de entrenamiento",
+      "url": "/hoy",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Mis rutinas",
+      "short_name": "Rutinas",
+      "description": "Abrir tus plantillas de entrenamiento",
+      "url": "/rutinas",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Progreso",
+      "short_name": "Progreso",
+      "description": "Ver métricas, PRs y gráficos",
+      "url": "/progreso",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    }
+  ]
+}

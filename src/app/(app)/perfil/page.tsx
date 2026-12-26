@@ -1,4 +1,5 @@
 import { requireAuthenticatedContext } from "@/lib/supabase/auth-context";
+import { DatabaseErrorBanner } from "@/components/layout/database-error-banner";
 import { ProfileSettingsForm } from "@/components/profile/profile-settings-form";
 
 export const metadata = {
@@ -6,7 +7,7 @@ export const metadata = {
 };
 
 export default async function ProfilePage() {
-  const { user, profile, supabase } = await requireAuthenticatedContext();
+  const { user, profile, supabase, dbError } = await requireAuthenticatedContext();
   const { data: consentLogs, error } = await supabase
     .from("privacy_consent_logs")
     .select("*")
@@ -15,10 +16,13 @@ export default async function ProfilePage() {
     .limit(10);
 
   return (
-    <ProfileSettingsForm
-      profile={profile}
-      email={user.email}
-      consentLogs={error ? [] : (consentLogs ?? [])}
-    />
+    <div className="space-y-6">
+      {dbError ? <DatabaseErrorBanner message={dbError} /> : null}
+      <ProfileSettingsForm
+        profile={profile}
+        email={user.email}
+        consentLogs={error ? [] : (consentLogs ?? [])}
+      />
+    </div>
   );
 }

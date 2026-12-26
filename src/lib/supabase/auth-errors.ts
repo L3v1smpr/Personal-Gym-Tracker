@@ -115,3 +115,49 @@ export function formatSupabaseAuthErrorEs(
     ? "No se pudo crear la cuenta. Inténtalo de nuevo."
     : "No se pudo iniciar sesión. Verifica tus credenciales.";
 }
+
+export function isSupabaseSchemaMissingError(
+  error: AuthErrorLike | null | undefined
+): boolean {
+  if (!error) return false;
+  const code = (error.code ?? "").trim().toUpperCase();
+  const lower = (error.message ?? "").trim().toLowerCase();
+  return (
+    code === "42P01" ||
+    code === "PGRST205" ||
+    code === "42703" ||
+    code === "PGRST204" ||
+    lower.includes("does not exist") ||
+    lower.includes("schema cache") ||
+    lower.includes("could not find the table") ||
+    lower.includes("could not find the")
+  );
+}
+
+export function formatSupabaseDbErrorEs(
+  error: AuthErrorLike | null | undefined,
+  fallback = "No se pudo consultar la base de datos de Supabase."
+): string {
+  const code = (error?.code ?? "").trim();
+  const message = (error?.message ?? "").trim();
+  const lower = message.toLowerCase();
+  const detail = [code, message].filter(Boolean).join(": ");
+
+  if (isSupabaseSchemaMissingError(error)) {
+    const base =
+      "Faltan tablas o columnas en tu base de datos de Supabase. Ejecuta en orden las 3 migraciones SQL (001, 002 y 003) en Supabase → SQL Editor y recarga la página.";
+    return detail ? `${base} (${detail})` : base;
+  }
+
+  if (
+    code === "42501" ||
+    lower.includes("permission denied") ||
+    lower.includes("row-level security")
+  ) {
+    const base =
+      "Permiso denegado en Supabase (RLS o GRANT). Ejecuta las migraciones SQL 001 y 003 actualizadas en Supabase → SQL Editor.";
+    return detail ? `${base} (${detail})` : base;
+  }
+
+  return detail ? `${fallback} (${detail})` : fallback;
+}

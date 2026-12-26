@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Loader2, Mail, Lock } from "lucide-react";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/client";
+import { formatSupabaseAuthErrorEs } from "@/lib/supabase/auth-errors";
 import { getAppUrl } from "@/lib/env";
 import { BrandLogo } from "@/components/layout/brand-logo";
 import { SupabaseSetupBanner } from "@/components/layout/supabase-setup-banner";
@@ -51,19 +52,17 @@ export function LoginForm({ supabaseReady }: { supabaseReady: boolean }) {
         password: parsed.data.password,
       });
       if (authError) {
-        setError(
-          authError.message.includes("Invalid login credentials")
-            ? "Correo o contraseña incorrectos."
-            : authError.message.includes("Email not confirmed")
-              ? "Confirma tu correo electrónico antes de iniciar sesión."
-              : "No se pudo iniciar sesión. Verifica tus credenciales."
-        );
+        setError(formatSupabaseAuthErrorEs(authError, "login"));
         return;
       }
       router.push(nextPath.startsWith("/") ? nextPath : "/hoy");
       router.refresh();
-    } catch {
-      setError("Error de conexión al iniciar sesión. Revisa tu red.");
+    } catch (err) {
+      setError(
+        err instanceof Error && err.message.trim()
+          ? formatSupabaseAuthErrorEs({ message: err.message }, "login")
+          : "Error de conexión al iniciar sesión. Revisa tu red."
+      );
     } finally {
       setLoading(false);
     }

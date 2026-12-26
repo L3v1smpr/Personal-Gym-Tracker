@@ -45,14 +45,18 @@ DROP POLICY IF EXISTS "privacy_logs_insert_own" ON public.privacy_consent_logs;
 CREATE POLICY "privacy_logs_insert_own" ON public.privacy_consent_logs
   FOR INSERT WITH CHECK (auth.uid() = user_id);
 
+GRANT SELECT, INSERT, UPDATE ON public.profiles TO authenticated;
+GRANT SELECT, INSERT ON public.privacy_consent_logs TO authenticated;
+
 -- 3. Actualizar handle_new_user() para persistir consentimientos del registro
 CREATE OR REPLACE FUNCTION public.handle_new_user()
 RETURNS trigger
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, extensions, pg_catalog
 AS $$
 DECLARE
+  v_meta jsonb := COALESCE(NEW.raw_user_meta_data, '{}'::jsonb);
   v_display_name text;
   v_policy_version text;
   v_privacy_consent_at timestamptz;
@@ -60,26 +64,26 @@ DECLARE
   v_health_consent_at timestamptz;
 BEGIN
   v_display_name := COALESCE(
-    NULLIF(trim(NEW.raw_user_meta_data ->> 'display_name'), ''),
-    NULLIF(trim(NEW.raw_user_meta_data ->> 'full_name'), ''),
+    NULLIF(trim(v_meta ->> 'display_name'), ''),
+    NULLIF(trim(v_meta ->> 'full_name'), ''),
     'Atleta'
   );
 
-  v_policy_version := NULLIF(trim(NEW.raw_user_meta_data ->> 'privacy_policy_version'), '');
+  v_policy_version := NULLIF(trim(v_meta ->> 'privacy_policy_version'), '');
 
   BEGIN
-    IF NULLIF(trim(NEW.raw_user_meta_data ->> 'privacy_consent_at'), '') IS NOT NULL THEN
-      v_privacy_consent_at := (NEW.raw_user_meta_data ->> 'privacy_consent_at')::timestamptz;
+    IF NULLIF(trim(v_meta ->> 'privacy_consent_at'), '') IS NOT NULL THEN
+      v_privacy_consent_at := (v_meta ->> 'privacy_consent_at')::timestamptz;
     END IF;
   EXCEPTION WHEN OTHERS THEN
     v_privacy_consent_at := NULL;
   END;
 
-  v_health_consent := lower(COALESCE(NEW.raw_user_meta_data ->> 'health_data_consent', 'false')) = 'true';
+  v_health_consent := lower(COALESCE(v_meta ->> 'health_data_consent', 'false')) = 'true';
 
   BEGIN
-    IF v_health_consent AND NULLIF(trim(NEW.raw_user_meta_data ->> 'health_data_consent_at'), '') IS NOT NULL THEN
-      v_health_consent_at := (NEW.raw_user_meta_data ->> 'health_data_consent_at')::timestamptz;
+    IF v_health_consent AND NULLIF(trim(v_meta ->> 'health_data_consent_at'), '') IS NOT NULL THEN
+      v_health_consent_at := (v_meta ->> 'health_data_consent_at')::timestamptz;
     ELSIF v_health_consent THEN
       v_health_consent_at := timezone('utc', now());
     END IF;
@@ -106,40 +110,49 @@ BEGIN
   ON CONFLICT (id) DO NOTHING;
 
   IF v_policy_version IS NOT NULL AND v_privacy_consent_at IS NOT NULL THEN
-    INSERT INTO public.privacy_consent_logs (
-      user_id,
-      consent_type,
-      granted,
-      policy_version,
-      recorded_at
-    )
-    VALUES (
-      NEW.id,
-      'general_account',
-      true,
-      v_policy_version,
-      v_privacy_consent_at
-    );
+    BEGIN
+      INSERT INTO public.privacy_consent_logs (
+        user_id,
+        consent_type,
+        granted,
+        policy_version,
+        recorded_at
+      )
+      VALUES (
+        NEW.id,
+        'general_account',
+        true,
+        v_policy_version,
+        v_privacy_consent_at
+      );
 
-    INSERT INTO public.privacy_consent_logs (
-      user_id,
-      consent_type,
-      granted,
-      policy_version,
-      recorded_at
-    )
-    VALUES (
-      NEW.id,
-      'health_wellness_metrics',
-      v_health_consent,
-      v_policy_version,
-      COALESCE(v_health_consent_at, v_privacy_consent_at)
-    );
+      INSERT INTO public.privacy_consent_logs (
+        user_id,
+        consent_type,
+        granted,
+        policy_version,
+        recorded_at
+      )
+      VALUES (
+        NEW.id,
+        'health_wellness_metrics',
+        v_health_consent,
+        v_policy_version,
+        COALESCE(v_health_consent_at, v_privacy_consent_at)
+      );
+    EXCEPTION WHEN OTHERS THEN
+      RAISE WARNING 'FuerzaLog: no se pudo registrar privacy_consent_logs para %: %', NEW.id, SQLERRM;
+    END;
   END IF;
 
   RETURN NEW;
 END;
 $$;
+
+DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
+CREATE TRIGGER on_auth_user_created
+  AFTER INSERT ON auth.users
+  FOR EACH ROW EXECUTE FUNCTION public.handle_new_user();
 
 -- 4. RPC para Derecho de Supresión / Cancelación total de la cuenta y datos asociados
 CREATE OR REPLACE FUNCTION public.delete_my_account()

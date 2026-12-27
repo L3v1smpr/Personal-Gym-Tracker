@@ -3,6 +3,7 @@ import type {
   Database,
   ExerciseRow,
   SessionType,
+  SetProtocol,
   WorkoutSetRow,
 } from "@/types/database";
 import type {
@@ -13,6 +14,8 @@ import type {
   WorkoutTemplateWithExercises,
 } from "@/types/workout";
 import { getSetVolumeKg } from "@/lib/training/metrics";
+import { buildLadderReps } from "@/lib/training/programs";
+import { isSupabaseSchemaMissingError } from "@/lib/supabase/auth-errors";
 
 export async function startSessionFromTemplate(
   supabase: SupabaseClient<Database>,
@@ -22,49 +25,79 @@ export async function startSessionFromTemplate(
     bodyweightKg: number | null;
   }
 ): Promise<string> {
-  const { data: session, error: sessionError } = await supabase
+  const baseSessionInsert: Database["public"]["Tables"]["workout_sessions"]["Insert"] = {
+    user_id: params.userId,
+    template_id: params.template.id,
+    title: params.template.name,
+    session_type: params.template.session_type,
+    status: "in_progress",
+    bodyweight_kg_snapshot: params.bodyweightKg,
+  };
+
+  let sessionRes = await supabase
     .from("workout_sessions")
     .insert({
-      user_id: params.userId,
-      template_id: params.template.id,
-      title: params.template.name,
-      session_type: params.template.session_type,
-      status: "in_progress",
-      bodyweight_kg_snapshot: params.bodyweightKg,
+      ...baseSessionInsert,
+      warmup_notes: params.template.warmup_notes ?? null,
+      safety_notes: params.template.safety_notes ?? null,
     })
     .select("id")
     .single();
 
-  if (sessionError || !session) {
-    throw sessionError ?? new Error("No se pudo iniciar la sesión.");
+  if (sessionRes.error && isSupabaseSchemaMissingError(sessionRes.error)) {
+    sessionRes = await supabase
+      .from("workout_sessions")
+      .insert(baseSessionInsert)
+      .select("id")
+      .single();
+  }
+
+  const session = sessionRes.data;
+  if (sessionRes.error || !session) {
+    throw sessionRes.error ?? new Error("No se pudo iniciar la sesión.");
   }
 
   if (params.template.exercises.length > 0) {
-    const { data: insertedExercises, error: seError } = await supabase
+    const baseExercises = params.template.exercises.map((item, idx) => ({
+      session_id: session.id,
+      exercise_id: item.exercise_id,
+      order_index: idx,
+      superset_group: item.superset_group,
+      target_rest_seconds: item.target_rest_seconds,
+      target_reps_min: item.target_reps_min,
+      target_reps_max: item.target_reps_max,
+      target_rir: item.target_rir,
+      target_duration_seconds: item.target_duration_seconds,
+      notes: item.notes,
+    }));
+
+    const extendedExercises = params.template.exercises.map((item, idx) => ({
+      ...baseExercises[idx],
+      target_weight_kg: item.target_weight_kg ?? null,
+      tempo: item.tempo ?? null,
+      set_protocol: (item.set_protocol ?? "standard") as SetProtocol,
+    }));
+
+    let seRes = await supabase
       .from("session_exercises")
-      .insert(
-        params.template.exercises.map((item, idx) => ({
-          session_id: session.id,
-          exercise_id: item.exercise_id,
-          order_index: idx,
-          superset_group: item.superset_group,
-          target_rest_seconds: item.target_rest_seconds,
-          target_reps_min: item.target_reps_min,
-          target_reps_max: item.target_reps_max,
-          target_rir: item.target_rir,
-          target_duration_seconds: item.target_duration_seconds,
-          notes: item.notes,
-        }))
-      )
+      .insert(extendedExercises)
       .select("id, exercise_id, order_index");
 
-    if (seError) throw seError;
+    if (seRes.error && isSupabaseSchemaMissingError(seRes.error)) {
+      seRes = await supabase
+        .from("session_exercises")
+        .insert(baseExercises)
+        .select("id, exercise_id, order_index");
+    }
+
+    if (seRes.error) throw seRes.error;
+    const insertedExercises = seRes.data;
 
     const seByOrder = new Map(
       (insertedExercises ?? []).map((se) => [se.order_index, se])
     );
 
-    // Pre-cargar series objetivo con valores sugeridos de la última sesión
+    // Pre-cargar series objetivo con valores sugeridos de la última sesión o carga objetivo
     const setsToInsert: Database["public"]["Tables"]["workout_sets"]["Insert"][] = [];
 
     for (let idx = 0; idx < params.template.exercises.length; idx += 1) {
@@ -78,34 +111,47 @@ export async function startSessionFromTemplate(
       });
 
       const workingHistory = (lastSets ?? []).filter((s) => s.set_type !== "warmup");
-      const targetSets = Math.max(1, tplEx.target_sets);
+      const protocol = tplEx.set_protocol ?? "standard";
+      const isTimeBased =
+        tplEx.exercise.tracking_type === "duration_only" ||
+        tplEx.exercise.tracking_type === "distance_duration";
+
+      const ladderReps =
+        protocol === "ladder_3_7" && !isTimeBased
+          ? buildLadderReps(tplEx.target_sets)
+          : null;
+      const targetSets = ladderReps ? ladderReps.length : Math.max(1, tplEx.target_sets);
 
       for (let setNum = 1; setNum <= targetSets; setNum += 1) {
         const ref = workingHistory[setNum - 1] ?? workingHistory[workingHistory.length - 1];
+        const fallbackWeight =
+          tplEx.target_weight_kg !== null && tplEx.target_weight_kg !== undefined
+            ? Number(tplEx.target_weight_kg)
+            : null;
         setsToInsert.push({
           session_exercise_id: se.id,
           set_number: setNum,
           set_type: "working",
           weight_kg:
-            tplEx.exercise.tracking_type === "weight_reps" ? (ref?.weight_kg ?? null) : null,
+            tplEx.exercise.tracking_type === "weight_reps"
+              ? (ref?.weight_kg ?? fallbackWeight)
+              : null,
           added_weight_kg:
             tplEx.exercise.tracking_type === "weighted_bodyweight_reps"
-              ? (ref?.added_weight_kg ?? 0)
+              ? (ref?.added_weight_kg ?? fallbackWeight ?? 0)
               : null,
           assisted_weight_kg:
             tplEx.exercise.tracking_type === "assisted_bodyweight_reps"
-              ? (ref?.assisted_weight_kg ?? 0)
+              ? (ref?.assisted_weight_kg ?? fallbackWeight ?? 0)
               : null,
-          reps:
-            tplEx.exercise.tracking_type === "duration_only" ||
-            tplEx.exercise.tracking_type === "distance_duration"
-              ? null
+          reps: isTimeBased
+            ? null
+            : ladderReps
+              ? ladderReps[setNum - 1]
               : (ref?.reps ?? tplEx.target_reps_min ?? null),
-          duration_seconds:
-            tplEx.exercise.tracking_type === "duration_only" ||
-            tplEx.exercise.tracking_type === "distance_duration"
-              ? (ref?.duration_seconds ?? tplEx.target_duration_seconds ?? 60)
-              : null,
+          duration_seconds: isTimeBased
+            ? (ref?.duration_seconds ?? tplEx.target_duration_seconds ?? 60)
+            : null,
           distance_km:
             tplEx.exercise.tracking_type === "distance_duration"
               ? (ref?.distance_km ?? null)
@@ -240,6 +286,9 @@ export async function getActiveSessionById(
       target_reps_max: row.target_reps_max,
       target_rir: row.target_rir,
       target_duration_seconds: row.target_duration_seconds,
+      target_weight_kg: row.target_weight_kg ?? null,
+      tempo: row.tempo ?? null,
+      set_protocol: (row.set_protocol ?? "standard") as SetProtocol,
       notes: row.notes,
       created_at: row.created_at,
       exercise: ex,
@@ -250,6 +299,8 @@ export async function getActiveSessionById(
 
   return {
     ...session,
+    warmup_notes: session.warmup_notes ?? null,
+    safety_notes: session.safety_notes ?? null,
     exercises,
   };
 }

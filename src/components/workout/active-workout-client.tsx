@@ -7,11 +7,15 @@ import {
   ArrowDown,
   ArrowUp,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   CloudOff,
+  Flame,
   MonitorPlay,
   Plus,
   RefreshCw,
   Repeat2,
+  ShieldAlert,
   SmilePlus,
   Trash2,
   Wifi,
@@ -19,6 +23,7 @@ import {
 import { createClient } from "@/lib/supabase/client";
 import type {
   ExerciseRow,
+  SetProtocol,
   UnitPreference,
   WorkoutSessionRow,
   WorkoutSetRow,
@@ -41,11 +46,13 @@ import { fetchPreviousSetsForExercise } from "@/services/workouts/sessions";
 import {
   MODALITY_LABELS,
   SESSION_TYPE_LABELS,
+  SET_PROTOCOL_SHORT_LABELS,
   SUPERSET_GROUPS,
   getFeelingLabel,
 } from "@/lib/training/constants";
 import { formatDurationSeconds, safeId } from "@/lib/utils";
-import { getSetVolumeKg, kgToUnit } from "@/lib/training/metrics";
+import { formatWeight, getSetVolumeKg, kgToUnit } from "@/lib/training/metrics";
+import { getEffectiveRestSecondsForSet } from "@/lib/training/programs";
 import { ExerciseMediaPlayer } from "@/components/exercises/exercise-media-player";
 import { ExercisePickerDialog } from "@/components/workout/exercise-picker-dialog";
 import { FeelingsDialog } from "@/components/workout/feelings-dialog";
@@ -107,6 +114,9 @@ export function ActiveWorkoutClient({
   const [replaceTargetId, setReplaceTargetId] = React.useState<string | null>(null);
   const [feelingsOpen, setFeelingsOpen] = React.useState(false);
   const [feelingsMode, setFeelingsMode] = React.useState<"edit" | "finish">("edit");
+  const [guidelinesOpen, setGuidelinesOpen] = React.useState(
+    Boolean(initialSession.warmup_notes || initialSession.safety_notes)
+  );
 
   // Cronómetro total de la sesión (puro para sesiones completadas; actualizado por efecto en activas)
   const [elapsedSeconds, setElapsedSeconds] = React.useState(() => {
@@ -266,7 +276,7 @@ export function ActiveWorkoutClient({
 
   const startRestTimer = React.useCallback(
     (seconds: number) => {
-      const safeSec = Math.max(15, seconds || defaultRestSeconds);
+      const safeSec = Math.max(5, seconds || defaultRestSeconds);
       setRestState(() => ({
         active: true,
         totalSeconds: safeSec,
@@ -365,7 +375,15 @@ export function ActiveWorkoutClient({
       true
     );
     if (nextCompleted) {
-      startRestTimer(se.target_rest_seconds || defaultRestSeconds);
+      startRestTimer(
+        getEffectiveRestSecondsForSet({
+          setProtocol: (se.set_protocol ?? "standard") as SetProtocol,
+          setNumber: set.set_number,
+          totalSets: se.sets.length,
+          targetRestSeconds: se.target_rest_seconds,
+          defaultRestSeconds,
+        })
+      );
     }
   };
 
@@ -740,6 +758,53 @@ export function ActiveWorkoutClient({
         </div>
       </div>
 
+      {/* Pauta del día: Calentamiento y Semáforo de seguridad */}
+      {session.warmup_notes || session.safety_notes ? (
+        <div className="rounded-2xl border border-warning/30 bg-surface p-4">
+          <button
+            type="button"
+            onClick={() => setGuidelinesOpen((prev) => !prev)}
+            className="flex w-full items-center justify-between gap-2 text-left cursor-pointer"
+          >
+            <div className="flex items-center gap-2 text-sm font-semibold text-text-primary">
+              <ShieldAlert className="h-4 w-4 text-warning" />
+              <span>Pauta del día: calentamiento y seguridad</span>
+            </div>
+            {guidelinesOpen ? (
+              <ChevronUp className="h-4 w-4 text-text-muted" />
+            ) : (
+              <ChevronDown className="h-4 w-4 text-text-muted" />
+            )}
+          </button>
+          {guidelinesOpen ? (
+            <div className="mt-3 grid gap-3 border-t border-border pt-3 sm:grid-cols-2">
+              {session.warmup_notes ? (
+                <div className="space-y-1">
+                  <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-accent">
+                    <Flame className="h-3.5 w-3.5" />
+                    Calentamiento
+                  </p>
+                  <p className="whitespace-pre-line text-xs leading-relaxed text-text-secondary">
+                    {session.warmup_notes}
+                  </p>
+                </div>
+              ) : null}
+              {session.safety_notes ? (
+                <div className="space-y-1">
+                  <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-warning">
+                    <ShieldAlert className="h-3.5 w-3.5" />
+                    Semáforo / Reglas de la sesión
+                  </p>
+                  <p className="whitespace-pre-line text-xs leading-relaxed text-text-secondary">
+                    {session.safety_notes}
+                  </p>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
       {/* Layout responsivo: 1 columna en móvil, 2 columnas en tablet (>=768px) y desktop */}
       <div className="grid gap-5 md:grid-cols-12">
         {/* Columna principal: registro de ejercicios y series */}
@@ -782,6 +847,15 @@ export function ActiveWorkoutClient({
                         {se.superset_group ? (
                           <Badge variant="accent">Superserie {se.superset_group}</Badge>
                         ) : null}
+                        {se.set_protocol && se.set_protocol !== "standard" ? (
+                          <Badge
+                            variant="outline"
+                            className="border-warning/40 bg-warning-soft text-warning"
+                          >
+                            {SET_PROTOCOL_SHORT_LABELS[se.set_protocol]}
+                            {se.set_protocol === "ladder_3_7" ? " · 15s micropausa" : ""}
+                          </Badge>
+                        ) : null}
                         <Badge>{se.exercise.primary_muscle}</Badge>
                         <Badge variant="outline">
                           {MODALITY_LABELS[se.exercise.modality]}
@@ -801,6 +875,15 @@ export function ActiveWorkoutClient({
                             } reps`
                           : ""}
                         {se.target_rir !== null ? ` · RIR ${se.target_rir}` : ""}
+                        {se.tempo ? ` · Tempo ${se.tempo}` : ""}
+                        {se.target_weight_kg !== null &&
+                        se.target_weight_kg !== undefined
+                          ? ` · ${
+                              se.exercise.tracking_type === "weighted_bodyweight_reps"
+                                ? `Lastre obj.: +${formatWeight(se.target_weight_kg, unit)}`
+                                : `Carga obj.: ${formatWeight(se.target_weight_kg, unit)}`
+                            }`
+                          : ""}
                       </p>
                     </div>
 

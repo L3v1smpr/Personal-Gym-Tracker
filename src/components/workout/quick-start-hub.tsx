@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Activity,
+  CalendarClock,
+  CalendarDays,
   ChevronRight,
   Dumbbell,
   Flame,
@@ -22,10 +24,15 @@ import {
 } from "@/services/workouts/sessions";
 import { createStarterTemplates } from "@/services/workouts/starter-templates";
 import {
+  DAY_OF_WEEK_LABELS,
   SESSION_TYPE_LABELS,
   getFeelingBadgeStyle,
   getFeelingLabel,
 } from "@/lib/training/constants";
+import {
+  formatIsoDateLongEs,
+  type ComputedProgramSchedule,
+} from "@/lib/training/programs";
 import { formatShortDateEs } from "@/lib/utils";
 import { kgToUnit } from "@/lib/training/metrics";
 import { InstallBanner } from "@/components/pwa/install-banner";
@@ -40,6 +47,7 @@ export function QuickStartHub({
   unit,
   bodyweightKg,
   activeSession,
+  activeSchedule,
   templates,
   recentSessions,
   weekSessionsCount,
@@ -51,6 +59,7 @@ export function QuickStartHub({
   unit: UnitPreference;
   bodyweightKg: number | null;
   activeSession: SessionSummaryItem | null;
+  activeSchedule?: ComputedProgramSchedule | null;
   templates: WorkoutTemplateWithExercises[];
   recentSessions: SessionSummaryItem[];
   weekSessionsCount: number;
@@ -170,6 +179,112 @@ export function QuickStartHub({
             </Button>
           </div>
         </div>
+      ) : null}
+
+      {/* Ciclo activo y entrenamiento programado para hoy */}
+      {activeSchedule ? (
+        <Card className="border-border-strong p-5 space-y-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge variant="accent">
+                  {activeSchedule.cycleStatus === "upcoming"
+                    ? `Inicia en ${activeSchedule.daysUntilStart} día${activeSchedule.daysUntilStart === 1 ? "" : "s"}`
+                    : activeSchedule.cycleStatus === "completed"
+                      ? "Ciclo completado"
+                      : `Semana ${activeSchedule.currentWeekNumber} de ${activeSchedule.totalWeeks}`}
+                </Badge>
+                {activeSchedule.activePhase ? (
+                  <Badge
+                    variant="outline"
+                    className={
+                      activeSchedule.activePhase.phase.is_deload
+                        ? "border-warning/40 bg-warning-soft text-warning"
+                        : "border-info/40 bg-info-soft text-info"
+                    }
+                  >
+                    {activeSchedule.activePhase.phase.name}
+                    {activeSchedule.activePhase.phase.is_deload ? " · Descarga" : ""}
+                  </Badge>
+                ) : null}
+              </div>
+              <h2 className="flex items-center gap-2 text-base font-bold text-text-primary">
+                <CalendarDays className="h-4 w-4 text-accent" />
+                {activeSchedule.program.name}
+              </h2>
+              {activeSchedule.phaseChangeDate && activeSchedule.nextPhase ? (
+                <p className="flex items-center gap-1.5 text-xs text-text-secondary tabular-nums">
+                  <CalendarClock className="h-3.5 w-3.5 text-accent" />
+                  Cambio a {activeSchedule.nextPhase.phase.name} el{" "}
+                  {formatIsoDateLongEs(activeSchedule.phaseChangeDate)} (en{" "}
+                  {activeSchedule.daysUntilPhaseChange} día
+                  {activeSchedule.daysUntilPhaseChange === 1 ? "" : "s"})
+                </p>
+              ) : activeSchedule.cycleStatus === "upcoming" ? (
+                <p className="text-xs text-text-secondary tabular-nums">
+                  Fecha de inicio: {formatIsoDateLongEs(activeSchedule.cycleStartDate)}
+                </p>
+              ) : null}
+            </div>
+            <Link
+              href="/rutinas"
+              className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline"
+            >
+              Ver calendario
+              <ChevronRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+
+          {activeSchedule.cycleStatus === "active" ? (
+            activeSchedule.todayTemplates.length > 0 ? (
+              <div className="grid gap-2.5 sm:grid-cols-2">
+                {activeSchedule.todayTemplates.map((tpl) => (
+                  <div
+                    key={tpl.id}
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-accent/30 bg-accent-soft/20 p-3.5"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-accent">
+                        Hoy · {DAY_OF_WEEK_LABELS[activeSchedule.todayDayOfWeek]}
+                      </p>
+                      <p className="truncate text-sm font-semibold text-text-primary">
+                        {tpl.name}
+                      </p>
+                      <p className="text-xs text-text-secondary tabular-nums">
+                        {tpl.exercises.length} ejercicios
+                        {tpl.estimated_duration_min
+                          ? ` · ~${tpl.estimated_duration_min} min`
+                          : ""}
+                      </p>
+                    </div>
+                    <Button
+                      size="sm"
+                      onClick={() => handleStartTemplate(tpl)}
+                      disabled={startingId !== null}
+                    >
+                      {startingId === tpl.id ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <Play className="h-4 w-4 fill-current" />
+                      )}
+                      Iniciar hoy
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-surface-elevated/40 px-3.5 py-2.5 text-xs text-text-secondary">
+                <span>
+                  Hoy ({DAY_OF_WEEK_LABELS[activeSchedule.todayDayOfWeek]}) no tienes
+                  rutina asignada en esta fase — Descanso o sesión libre.
+                </span>
+                <Link href="/rutinas" className="font-medium text-accent hover:underline">
+                  Asignar
+                </Link>
+              </div>
+            )
+          ) : null}
+        </Card>
       ) : null}
 
       {/* KPIs rápidos de la semana */}

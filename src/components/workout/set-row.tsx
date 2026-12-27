@@ -81,7 +81,9 @@ export function SetRow({
         ? set.assisted_weight_kg
         : null;
 
-  const weightStepKg = unit === "lb" ? unitToKg(5, "lb") : 2.5;
+  const [stepOption, setStepOption] = React.useState<number>(() => (unit === "lb" ? 5 : 2.5));
+  const stepOptions = unit === "lb" ? [5, 2.5, 1] : [2.5, 1, 0.5];
+  const activeStep = stepOptions.includes(stepOption) ? stepOption : stepOptions[0];
 
   const handleWeightInput = (raw: string) => {
     const cleaned = raw.replace(",", ".").trim();
@@ -98,15 +100,15 @@ export function SetRow({
 
   const adjustWeight = (direction: -1 | 1) => {
     const currentDisplay = kgToUnit(weightFieldKg ?? 0, unit);
-    const step = unit === "lb" ? 5 : 2.5;
-    const nextDisplay = Math.max(0, roundWeight(currentDisplay + direction * step, 0.5));
+    const nextDisplay = Math.max(
+      0,
+      roundWeight(currentDisplay + direction * activeStep, 0.5)
+    );
     const nextKg = Math.round(unitToKg(nextDisplay, unit) * 100) / 100;
 
     if (isWeightReps) onChange({ weight_kg: nextKg });
     else if (isWeightedBw) onChange({ added_weight_kg: nextKg });
     else if (isAssistedBw) onChange({ assisted_weight_kg: nextKg });
-    // Mantener el lint limpio si weightStepKg se referencia
-    void weightStepKg;
   };
 
   const adjustReps = (delta: number) => {
@@ -222,14 +224,37 @@ export function SetRow({
       <div className="grid gap-2.5 sm:grid-cols-2">
         {(isWeightReps || isWeightedBw || isAssistedBw) && (
           <div className="space-y-1">
-            <div className="flex items-center justify-between text-[11px] text-text-muted">
-              <span>
-                {isWeightedBw
-                  ? `Lastre (${unit})`
-                  : isAssistedBw
-                    ? `Asistencia (${unit})`
-                    : `Peso (${unit})`}
-              </span>
+            <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] text-text-muted">
+              <div className="flex items-center gap-1.5">
+                <span>
+                  {isWeightedBw
+                    ? `Lastre (${unit})`
+                    : isAssistedBw
+                      ? `Asistencia (${unit})`
+                      : `Peso (${unit})`}
+                </span>
+                <div className="flex items-center gap-0.5 rounded-md border border-border bg-surface p-0.5">
+                  {stepOptions.map((opt) => (
+                    <button
+                      key={opt}
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setStepOption(opt);
+                      }}
+                      className={cn(
+                        "rounded px-1 py-0.5 text-[10px] font-semibold tabular-nums cursor-pointer",
+                        activeStep === opt
+                          ? "bg-accent-soft text-accent"
+                          : "text-text-muted hover:text-text-primary"
+                      )}
+                      aria-label={`Incremento de ${opt} ${unit}`}
+                    >
+                      ±{opt}
+                    </button>
+                  ))}
+                </div>
+              </div>
               {volumeKg > 0 ? (
                 <span className="tabular-nums">
                   Vol: {formatNumberEs(Math.round(kgToUnit(volumeKg, unit)))} {unit}
@@ -241,7 +266,7 @@ export function SetRow({
                 type="button"
                 onClick={() => adjustWeight(-1)}
                 className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-border-strong bg-surface text-text-primary hover:bg-surface-hover cursor-pointer"
-                aria-label={`Restar ${unit === "lb" ? "5 lb" : "2.5 kg"}`}
+                aria-label={`Restar ${activeStep} ${unit}`}
               >
                 <Minus className="h-4 w-4" />
               </button>
@@ -260,7 +285,7 @@ export function SetRow({
                 type="button"
                 onClick={() => adjustWeight(1)}
                 className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-border-strong bg-surface text-text-primary hover:bg-surface-hover cursor-pointer"
-                aria-label={`Sumar ${unit === "lb" ? "5 lb" : "2.5 kg"}`}
+                aria-label={`Sumar ${activeStep} ${unit}`}
               >
                 <Plus className="h-4 w-4" />
               </button>

@@ -3,6 +3,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database";
 import type { ActiveSessionDraft, SyncMutation } from "@/types/workout";
+import { isSupabaseSchemaMissingError } from "@/lib/supabase/auth-errors";
 
 const DB_NAME = "fuerzalog-offline";
 const DB_VERSION = 1;
@@ -199,16 +200,34 @@ async function applyMutation(
   switch (mutation.type) {
     case "update_session": {
       const patch = p.patch as Database["public"]["Tables"]["workout_sessions"]["Update"];
-      const { error } = await supabase
+      let { error } = await supabase
         .from("workout_sessions")
         .update(patch)
         .eq("id", mutation.sessionId);
+      if (error && isSupabaseSchemaMissingError(error)) {
+        const legacyPatch = { ...patch };
+        delete legacyPatch.warmup_notes;
+        delete legacyPatch.safety_notes;
+        const retry = await supabase
+          .from("workout_sessions")
+          .update(legacyPatch)
+          .eq("id", mutation.sessionId);
+        error = retry.error;
+      }
       if (error) throw error;
       return;
     }
     case "add_session_exercise": {
       const row = p.row as Database["public"]["Tables"]["session_exercises"]["Insert"];
-      const { error } = await supabase.from("session_exercises").upsert(row);
+      let { error } = await supabase.from("session_exercises").upsert(row);
+      if (error && isSupabaseSchemaMissingError(error)) {
+        const legacyRow = { ...row };
+        delete legacyRow.target_weight_kg;
+        delete legacyRow.tempo;
+        delete legacyRow.set_protocol;
+        const retry = await supabase.from("session_exercises").upsert(legacyRow);
+        error = retry.error;
+      }
       if (error) throw error;
       return;
     }
@@ -231,10 +250,21 @@ async function applyMutation(
     case "update_session_exercise": {
       const seId = p.sessionExerciseId as string;
       const patch = p.patch as Database["public"]["Tables"]["session_exercises"]["Update"];
-      const { error } = await supabase
+      let { error } = await supabase
         .from("session_exercises")
         .update(patch)
         .eq("id", seId);
+      if (error && isSupabaseSchemaMissingError(error)) {
+        const legacyPatch = { ...patch };
+        delete legacyPatch.target_weight_kg;
+        delete legacyPatch.tempo;
+        delete legacyPatch.set_protocol;
+        const retry = await supabase
+          .from("session_exercises")
+          .update(legacyPatch)
+          .eq("id", seId);
+        error = retry.error;
+      }
       if (error) throw error;
       return;
     }

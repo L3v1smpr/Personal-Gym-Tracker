@@ -1,12 +1,19 @@
 import { requireAuthenticatedContext } from "@/lib/supabase/auth-context";
 import { formatSupabaseDbErrorEs } from "@/lib/supabase/auth-errors";
+import { listVisibleExercises } from "@/services/workouts/exercises";
 import { listUserTemplates } from "@/services/workouts/templates";
-import type { WorkoutTemplateWithExercises } from "@/types/workout";
+import { listUserPrograms } from "@/services/workouts/programs";
+import { toLocalIsoDate } from "@/lib/training/programs";
+import type { ExerciseRow } from "@/types/database";
+import type {
+  TrainingProgramWithPhases,
+  WorkoutTemplateWithExercises,
+} from "@/types/workout";
 import { DatabaseErrorBanner } from "@/components/layout/database-error-banner";
 import { RoutineList } from "@/components/routines/routine-list";
 
 export const metadata = {
-  title: "Rutinas",
+  title: "Rutinas y Planificación",
 };
 
 function extractErrorLike(err: unknown) {
@@ -25,9 +32,21 @@ export default async function RoutinesPage() {
   const { user, profile, supabase, dbError } = await requireAuthenticatedContext();
 
   let templates: WorkoutTemplateWithExercises[] = [];
+  let exercises: ExerciseRow[] = [];
+  let programs: TrainingProgramWithPhases[] = [];
+  let migrationPending = false;
   let loadError: string | null = null;
+
   try {
-    templates = await listUserTemplates(supabase, user.id);
+    const [tplList, exList, progRes] = await Promise.all([
+      listUserTemplates(supabase, user.id),
+      listVisibleExercises(supabase),
+      listUserPrograms(supabase, user.id),
+    ]);
+    templates = tplList;
+    exercises = exList;
+    programs = progRes.programs;
+    migrationPending = progRes.migrationPending;
   } catch (err) {
     loadError = formatSupabaseDbErrorEs(
       extractErrorLike(err),
@@ -36,12 +55,17 @@ export default async function RoutinesPage() {
   }
 
   const visibleError = dbError ?? loadError;
+  const todayIso = toLocalIsoDate(new Date());
 
   return (
     <div className="space-y-6">
       {visibleError ? <DatabaseErrorBanner message={visibleError} /> : null}
       <RoutineList
         initialTemplates={templates}
+        allExercises={exercises}
+        initialPrograms={programs}
+        migrationPending={migrationPending}
+        todayIso={todayIso}
         userId={user.id}
         bodyweightKg={profile.bodyweight_kg}
       />

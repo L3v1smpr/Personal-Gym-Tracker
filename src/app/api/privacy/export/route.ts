@@ -37,6 +37,20 @@ export async function GET() {
     .eq("user_id", user.id)
     .order("recorded_at", { ascending: false });
 
+  // Tolerante si la migración 20261226000005 aún no se ejecuta
+  const [programsRes, phasesRes] = await Promise.all([
+    supabase
+      .from("training_programs")
+      .select("*")
+      .eq("user_id", user.id)
+      .order("start_date", { ascending: false }),
+    supabase
+      .from("training_phases")
+      .select("*")
+      .eq("user_id", user.id)
+      .order("phase_order", { ascending: true }),
+  ]);
+
   const templates = templatesRes.data ?? [];
   const sessions = sessionsRes.data ?? [];
   const templateIds = templates.map((t) => t.id);
@@ -67,6 +81,12 @@ export async function GET() {
       ? []
       : ((logsRes.data ?? []) as unknown as Record<string, unknown>[]),
     customExercises: (customExRes.data ?? []) as unknown as Record<string, unknown>[],
+    trainingPrograms: programsRes.error
+      ? []
+      : ((programsRes.data ?? []) as unknown as Record<string, unknown>[]),
+    trainingPhases: phasesRes.error
+      ? []
+      : ((phasesRes.data ?? []) as unknown as Record<string, unknown>[]),
     templates: templates as unknown as Record<string, unknown>[],
     templateExercises: (tplExRes.data ?? []) as unknown as Record<string, unknown>[],
     sessions: sessions as unknown as Record<string, unknown>[],

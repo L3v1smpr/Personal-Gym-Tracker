@@ -32,6 +32,7 @@ export type SessionStatus = "in_progress" | "completed";
 export type OverallFeeling = "excelente" | "bien" | "normal" | "pesado" | "agotado";
 export type WorkoutSetType = "warmup" | "working" | "dropset" | "failure";
 export type MediaCacheStatus = "ready" | "missing" | "error";
+export type SetProtocol = "standard" | "ladder_3_7" | "amrap" | "intervals";
 
 export interface Database {
   public: {
@@ -206,6 +207,86 @@ export interface Database {
           },
         ];
       };
+      training_programs: {
+        Row: {
+          id: string;
+          user_id: string;
+          name: string;
+          description: string | null;
+          start_date: string;
+          is_active: boolean;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          name: string;
+          description?: string | null;
+          start_date: string;
+          is_active?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          name?: string;
+          description?: string | null;
+          start_date?: string;
+          is_active?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      training_phases: {
+        Row: {
+          id: string;
+          program_id: string;
+          user_id: string;
+          name: string;
+          phase_order: number;
+          duration_weeks: number;
+          is_deload: boolean;
+          focus: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          program_id: string;
+          user_id: string;
+          name: string;
+          phase_order?: number;
+          duration_weeks?: number;
+          is_deload?: boolean;
+          focus?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          program_id?: string;
+          user_id?: string;
+          name?: string;
+          phase_order?: number;
+          duration_weeks?: number;
+          is_deload?: boolean;
+          focus?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "training_phases_program_id_fkey";
+            columns: ["program_id"];
+            isOneToOne: false;
+            referencedRelation: "training_programs";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       workout_templates: {
         Row: {
           id: string;
@@ -216,6 +297,10 @@ export interface Database {
           estimated_duration_min: number | null;
           sort_order: number;
           is_archived: boolean;
+          phase_id?: string | null;
+          day_of_week?: number | null;
+          warmup_notes?: string | null;
+          safety_notes?: string | null;
           created_at: string;
           updated_at: string;
         };
@@ -228,6 +313,10 @@ export interface Database {
           estimated_duration_min?: number | null;
           sort_order?: number;
           is_archived?: boolean;
+          phase_id?: string | null;
+          day_of_week?: number | null;
+          warmup_notes?: string | null;
+          safety_notes?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -240,6 +329,10 @@ export interface Database {
           estimated_duration_min?: number | null;
           sort_order?: number;
           is_archived?: boolean;
+          phase_id?: string | null;
+          day_of_week?: number | null;
+          warmup_notes?: string | null;
+          safety_notes?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -258,6 +351,9 @@ export interface Database {
           target_duration_seconds: number | null;
           target_rir: number | null;
           target_rest_seconds: number;
+          target_weight_kg?: number | null;
+          tempo?: string | null;
+          set_protocol?: SetProtocol;
           notes: string | null;
           created_at: string;
         };
@@ -273,6 +369,9 @@ export interface Database {
           target_duration_seconds?: number | null;
           target_rir?: number | null;
           target_rest_seconds?: number;
+          target_weight_kg?: number | null;
+          tempo?: string | null;
+          set_protocol?: SetProtocol;
           notes?: string | null;
           created_at?: string;
         };
@@ -288,6 +387,9 @@ export interface Database {
           target_duration_seconds?: number | null;
           target_rir?: number | null;
           target_rest_seconds?: number;
+          target_weight_kg?: number | null;
+          tempo?: string | null;
+          set_protocol?: SetProtocol;
           notes?: string | null;
           created_at?: string;
         };
@@ -324,6 +426,8 @@ export interface Database {
           muscle_soreness: number | null;
           sleep_quality: number | null;
           overall_feeling: OverallFeeling | null;
+          warmup_notes?: string | null;
+          safety_notes?: string | null;
           notes: string | null;
           created_at: string;
           updated_at: string;
@@ -343,6 +447,8 @@ export interface Database {
           muscle_soreness?: number | null;
           sleep_quality?: number | null;
           overall_feeling?: OverallFeeling | null;
+          warmup_notes?: string | null;
+          safety_notes?: string | null;
           notes?: string | null;
           created_at?: string;
           updated_at?: string;
@@ -362,6 +468,8 @@ export interface Database {
           muscle_soreness?: number | null;
           sleep_quality?: number | null;
           overall_feeling?: OverallFeeling | null;
+          warmup_notes?: string | null;
+          safety_notes?: string | null;
           notes?: string | null;
           created_at?: string;
           updated_at?: string;
@@ -388,6 +496,9 @@ export interface Database {
           target_reps_max: number | null;
           target_rir: number | null;
           target_duration_seconds: number | null;
+          target_weight_kg?: number | null;
+          tempo?: string | null;
+          set_protocol?: SetProtocol;
           notes: string | null;
           created_at: string;
         };
@@ -402,6 +513,9 @@ export interface Database {
           target_reps_max?: number | null;
           target_rir?: number | null;
           target_duration_seconds?: number | null;
+          target_weight_kg?: number | null;
+          tempo?: string | null;
+          set_protocol?: SetProtocol;
           notes?: string | null;
           created_at?: string;
         };
@@ -416,6 +530,9 @@ export interface Database {
           target_reps_max?: number | null;
           target_rir?: number | null;
           target_duration_seconds?: number | null;
+          target_weight_kg?: number | null;
+          tempo?: string | null;
+          set_protocol?: SetProtocol;
           notes?: string | null;
           created_at?: string;
         };
@@ -581,6 +698,8 @@ export type ProfileRow = Database["public"]["Tables"]["profiles"]["Row"];
 export type PrivacyConsentLogRow = Database["public"]["Tables"]["privacy_consent_logs"]["Row"];
 export type ExerciseRow = Database["public"]["Tables"]["exercises"]["Row"];
 export type ExerciseMediaCacheRow = Database["public"]["Tables"]["exercise_media_cache"]["Row"];
+export type TrainingProgramRow = Database["public"]["Tables"]["training_programs"]["Row"];
+export type TrainingPhaseRow = Database["public"]["Tables"]["training_phases"]["Row"];
 export type WorkoutTemplateRow = Database["public"]["Tables"]["workout_templates"]["Row"];
 export type TemplateExerciseRow = Database["public"]["Tables"]["template_exercises"]["Row"];
 export type WorkoutSessionRow = Database["public"]["Tables"]["workout_sessions"]["Row"];

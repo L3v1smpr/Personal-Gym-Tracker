@@ -2,6 +2,12 @@ import { requireAuthenticatedContext } from "@/lib/supabase/auth-context";
 import { formatSupabaseDbErrorEs } from "@/lib/supabase/auth-errors";
 import { listUserTemplates } from "@/services/workouts/templates";
 import { listRecentSessionSummaries } from "@/services/workouts/sessions";
+import { listUserPrograms } from "@/services/workouts/programs";
+import {
+  computeProgramSchedule,
+  toLocalIsoDate,
+  type ComputedProgramSchedule,
+} from "@/lib/training/programs";
 import {
   calculateWeeklyStreak,
   getIsoWeekStartMs,
@@ -31,13 +37,27 @@ export default async function TodayPage() {
 
   let templates: WorkoutTemplateWithExercises[] = [];
   let recentAll: SessionSummaryItem[] = [];
+  let activeSchedule: ComputedProgramSchedule | null = null;
   let loadError: string | null = null;
 
   try {
-    [templates, recentAll] = await Promise.all([
+    const [tplList, sessionList, progRes] = await Promise.all([
       listUserTemplates(supabase, user.id),
       listRecentSessionSummaries(supabase, user.id, 30),
+      listUserPrograms(supabase, user.id),
     ]);
+    templates = tplList;
+    recentAll = sessionList;
+
+    const activeProgram =
+      progRes.programs.find((p) => p.is_active) ?? progRes.programs[0] ?? null;
+    if (activeProgram && activeProgram.phases.length > 0) {
+      activeSchedule = computeProgramSchedule(
+        activeProgram,
+        templates,
+        toLocalIsoDate(new Date())
+      );
+    }
   } catch (err) {
     loadError = formatSupabaseDbErrorEs(
       extractErrorLike(err),
@@ -45,8 +65,7 @@ export default async function TodayPage() {
     );
   }
 
-  const activeSession =
-    recentAll.find((s) => s.status === "in_progress") ?? null;
+  const activeSession = recentAll.find((s) => s.status === "in_progress") ?? null;
   const completed = recentAll.filter((s) => s.status === "completed");
 
   const currentWeekStart = getIsoWeekStartMs(new Date());
@@ -67,6 +86,7 @@ export default async function TodayPage() {
         unit={profile.preferred_unit}
         bodyweightKg={profile.bodyweight_kg}
         activeSession={activeSession}
+        activeSchedule={activeSchedule}
         templates={templates}
         recentSessions={completed.slice(0, 6)}
         weekSessionsCount={weekCompleted.length}

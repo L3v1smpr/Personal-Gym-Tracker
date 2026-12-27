@@ -7,12 +7,18 @@ import type {
   SessionStatus,
   SessionType,
   TemplateExerciseRow,
+  TrainingPhaseRow,
+  TrainingProgramRow,
   UnitPreference,
   WorkoutSessionRow,
   WorkoutSetRow,
   WorkoutSetType,
   WorkoutTemplateRow,
 } from "@/types/database";
+
+export interface TrainingProgramWithPhases extends TrainingProgramRow {
+  phases: TrainingPhaseRow[];
+}
 
 export interface ExerciseMediaAsset {
   exerciseId: string;

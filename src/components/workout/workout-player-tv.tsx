@@ -17,7 +17,7 @@ import {
   X,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import type { UnitPreference, WorkoutSetRow } from "@/types/database";
+import type { SetProtocol, UnitPreference, WorkoutSetRow } from "@/types/database";
 import type { ActiveWorkoutSession, ExerciseMediaAsset } from "@/types/workout";
 import {
   enqueueMutation,
@@ -34,6 +34,8 @@ import {
   unitToKg,
 } from "@/lib/training/metrics";
 import { formatDurationSeconds, safeId } from "@/lib/utils";
+import { SET_PROTOCOL_SHORT_LABELS } from "@/lib/training/constants";
+import { getEffectiveRestSecondsForSet } from "@/lib/training/programs";
 import { ExerciseMediaPlayer } from "@/components/exercises/exercise-media-player";
 import { playRestAlertBeep } from "@/components/workout/rest-timer-bar";
 import { Button } from "@/components/ui/button";
@@ -304,7 +306,13 @@ export function WorkoutPlayerTv({
     void saveActiveDraft({ session: nextSession, updatedAt: now, dirty: true });
     void persistSet(updated);
 
-    const restSec = currentExercise.target_rest_seconds || defaultRestSeconds;
+    const restSec = getEffectiveRestSecondsForSet({
+      setProtocol: (currentExercise.set_protocol ?? "standard") as SetProtocol,
+      setNumber: currentSet.set_number,
+      totalSets: currentExercise.sets.length,
+      targetRestSeconds: currentExercise.target_rest_seconds,
+      defaultRestSeconds,
+    });
     setRestState({
       active: true,
       totalSeconds: restSec,
@@ -553,10 +561,28 @@ export function WorkoutPlayerTv({
           ) : (
             <div className="space-y-5">
               <div>
-                <p className="text-lg font-bold text-accent tabular-nums sm:text-xl">
-                  Serie {currentSet.set_number} de {currentExercise.sets.length}
-                  {currentSet.is_completed ? " · Completada" : ""}
-                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="text-lg font-bold text-accent tabular-nums sm:text-xl">
+                    Serie {currentSet.set_number} de {currentExercise.sets.length}
+                    {currentSet.is_completed ? " · Completada" : ""}
+                  </p>
+                  {currentExercise.set_protocol &&
+                  currentExercise.set_protocol !== "standard" ? (
+                    <Badge variant="outline" className="border-accent/40 text-accent">
+                      {SET_PROTOCOL_SHORT_LABELS[currentExercise.set_protocol]}
+                      {currentExercise.set_protocol === "ladder_3_7" ? " · 15s pausa" : ""}
+                    </Badge>
+                  ) : null}
+                  {currentExercise.tempo ? (
+                    <Badge variant="outline">Tempo {currentExercise.tempo}</Badge>
+                  ) : null}
+                  {currentExercise.target_weight_kg !== null &&
+                  currentExercise.target_weight_kg !== undefined ? (
+                    <Badge variant="outline" className="tabular-nums">
+                      Obj: {formatWeight(currentExercise.target_weight_kg, unit)}
+                    </Badge>
+                  ) : null}
+                </div>
                 <h1 className="mt-1 text-3xl font-black tracking-tight text-text-primary leading-[1.08] sm:text-4xl xl:text-5xl">
                   {currentExercise.exercise.name_es}
                 </h1>

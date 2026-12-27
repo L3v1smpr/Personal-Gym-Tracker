@@ -3,6 +3,7 @@ import type {
   ExerciseTrackingType,
   OverallFeeling,
   SessionType,
+  SetProtocol,
   WorkoutSetType,
 } from "@/types/database";
 
@@ -106,6 +107,42 @@ export const FEELING_OPTIONS: {
 export const RIR_OPTIONS = [0, 0.5, 1, 1.5, 2, 3, 4] as const;
 
 export const SUPERSET_GROUPS = ["A", "B", "C", "D", "E", "F"] as const;
+
+export const SET_PROTOCOL_LABELS: Record<SetProtocol, string> = {
+  standard: "Series estándar",
+  ladder_3_7: "Escalera 3-7 (15s entre peldaños)",
+  amrap: "AMRAP (máximas reps limpias)",
+  intervals: "Intervalos / HIIT",
+};
+
+export const SET_PROTOCOL_SHORT_LABELS: Record<SetProtocol, string> = {
+  standard: "Estándar",
+  ladder_3_7: "Escalera 3-7",
+  amrap: "AMRAP",
+  intervals: "Intervalos",
+};
+
+export const DAY_OF_WEEK_LABELS: Record<number, string> = {
+  1: "Lunes",
+  2: "Martes",
+  3: "Miércoles",
+  4: "Jueves",
+  5: "Viernes",
+  6: "Sábado",
+  7: "Domingo",
+};
+
+export const DAY_OF_WEEK_SHORT: Record<number, string> = {
+  1: "Lun",
+  2: "Mar",
+  3: "Mié",
+  4: "Jue",
+  5: "Vie",
+  6: "Sáb",
+  7: "Dom",
+};
+
+export const DAY_OF_WEEK_ORDER = [1, 2, 3, 4, 5, 6, 7] as const;
 
 export function getRirBadgeStyle(rir: number | null): string {
   if (rir === null || rir === undefined) {

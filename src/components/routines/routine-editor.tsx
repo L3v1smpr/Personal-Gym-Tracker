@@ -12,13 +12,19 @@ import {
   Trash2,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import type { ExerciseRow, SessionType } from "@/types/database";
-import type { WorkoutTemplateWithExercises } from "@/types/workout";
+import type { ExerciseRow, SessionType, SetProtocol } from "@/types/database";
+import type {
+  TrainingProgramWithPhases,
+  WorkoutTemplateWithExercises,
+} from "@/types/workout";
 import { saveTemplate } from "@/services/workouts/templates";
 import {
+  DAY_OF_WEEK_LABELS,
+  DAY_OF_WEEK_ORDER,
   MODALITY_LABELS,
-  RIR_OPTIONS,
   SESSION_TYPE_LABELS,
+  SET_PROTOCOL_LABELS,
+  SET_PROTOCOL_SHORT_LABELS,
   SUPERSET_GROUPS,
 } from "@/lib/training/constants";
 import { ExercisePickerDialog } from "@/components/workout/exercise-picker-dialog";
@@ -41,10 +47,13 @@ interface DraftTemplateExercise {
   localId: string;
   exercise: ExerciseRow;
   superset_group: string | null;
+  set_protocol: SetProtocol;
   target_sets: number;
   target_reps_min: string;
   target_reps_max: string;
   target_duration_seconds: string;
+  target_weight_kg: string;
+  tempo: string;
   target_rir: string;
   target_rest_seconds: string;
   notes: string;
@@ -53,11 +62,13 @@ interface DraftTemplateExercise {
 export function RoutineEditor({
   userId,
   allExercises,
+  programs = [],
   defaultRestSeconds,
   initial,
 }: {
   userId: string;
   allExercises: ExerciseRow[];
+  programs?: TrainingProgramWithPhases[];
   defaultRestSeconds: number;
   initial?: WorkoutTemplateWithExercises | null;
 }) {
@@ -73,17 +84,30 @@ export function RoutineEditor({
   const [estimatedMin, setEstimatedMin] = React.useState(
     initial?.estimated_duration_min ? String(initial.estimated_duration_min) : "60"
   );
+  const [phaseId, setPhaseId] = React.useState<string>(initial?.phase_id ?? "none");
+  const [dayOfWeek, setDayOfWeek] = React.useState<string>(
+    initial?.day_of_week ? String(initial.day_of_week) : "none"
+  );
+  const [warmupNotes, setWarmupNotes] = React.useState(initial?.warmup_notes ?? "");
+  const [safetyNotes, setSafetyNotes] = React.useState(initial?.safety_notes ?? "");
+
   const [items, setItems] = React.useState<DraftTemplateExercise[]>(() =>
     (initial?.exercises ?? []).map((item, idx) => ({
       localId: `${item.id}-${idx}`,
       exercise: item.exercise,
       superset_group: item.superset_group,
+      set_protocol: (item.set_protocol ?? "standard") as SetProtocol,
       target_sets: item.target_sets,
       target_reps_min: item.target_reps_min ? String(item.target_reps_min) : "",
       target_reps_max: item.target_reps_max ? String(item.target_reps_max) : "",
       target_duration_seconds: item.target_duration_seconds
         ? String(item.target_duration_seconds)
         : "",
+      target_weight_kg:
+        item.target_weight_kg !== null && item.target_weight_kg !== undefined
+          ? String(item.target_weight_kg)
+          : "",
+      tempo: item.tempo ?? "",
       target_rir: item.target_rir !== null ? String(item.target_rir) : "2",
       target_rest_seconds: String(item.target_rest_seconds || defaultRestSeconds),
       notes: item.notes ?? "",
@@ -91,6 +115,19 @@ export function RoutineEditor({
   );
   const [pickerOpen, setPickerOpen] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
+
+  const phaseOptions = React.useMemo(() => {
+    const out: { id: string; label: string }[] = [];
+    for (const program of programs) {
+      for (const phase of program.phases) {
+        out.push({
+          id: phase.id,
+          label: `${program.name} · ${phase.name}${phase.is_deload ? " (Descarga)" : ""}`,
+        });
+      }
+    }
+    return out;
+  }, [programs]);
 
   const handleAddExercise = (exercise: ExerciseRow) => {
     const isTimeBased =
@@ -102,10 +139,13 @@ export function RoutineEditor({
         localId: `${exercise.id}-${Date.now()}`,
         exercise,
         superset_group: null,
-        target_sets: isTimeBased ? 3 : 3,
+        set_protocol: "standard",
+        target_sets: 3,
         target_reps_min: isTimeBased ? "" : "8",
         target_reps_max: isTimeBased ? "" : "12",
         target_duration_seconds: isTimeBased ? "60" : "",
+        target_weight_kg: "",
+        tempo: "",
         target_rir: "2",
         target_rest_seconds: String(defaultRestSeconds),
         notes: "",
@@ -124,13 +164,23 @@ export function RoutineEditor({
     });
   };
 
-  const updateItem = (
-    localId: string,
-    patch: Partial<DraftTemplateExercise>
-  ) => {
+  const updateItem = (localId: string, patch: Partial<DraftTemplateExercise>) => {
     setItems((prev) =>
       prev.map((item) => (item.localId === localId ? { ...item, ...patch } : item))
     );
+  };
+
+  const handleProtocolChange = (item: DraftTemplateExercise, next: SetProtocol) => {
+    if (next === "ladder_3_7") {
+      updateItem(item.localId, {
+        set_protocol: next,
+        target_sets: item.target_sets >= 5 ? item.target_sets : 1,
+        target_reps_min: "3",
+        target_reps_max: "7",
+      });
+      return;
+    }
+    updateItem(item.localId, { set_protocol: next });
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -158,6 +208,10 @@ export function RoutineEditor({
         description: description || null,
         session_type: sessionType,
         estimated_duration_min: estimatedMin ? Number(estimatedMin) || null : null,
+        phase_id: phaseId === "none" ? null : phaseId,
+        day_of_week: dayOfWeek === "none" ? null : Number(dayOfWeek),
+        warmup_notes: warmupNotes.trim() || null,
+        safety_notes: safetyNotes.trim() || null,
         exercises: items.map((item) => {
           const repsMin = item.target_reps_min ? Number(item.target_reps_min) : null;
           const repsMax = item.target_reps_max ? Number(item.target_reps_max) : null;
@@ -165,16 +219,32 @@ export function RoutineEditor({
             repsMin !== null && repsMax !== null && repsMax < repsMin
               ? repsMin
               : repsMax;
+          const rawWeight = item.target_weight_kg.replace(",", ".").trim();
+          const parsedWeight = rawWeight === "" ? null : Number(rawWeight);
+          const safeWeight =
+            parsedWeight !== null && Number.isFinite(parsedWeight) && parsedWeight >= 0
+              ? Math.round(parsedWeight * 100) / 100
+              : null;
+          const rawRir = item.target_rir.replace(",", ".").trim();
+          const parsedRir = rawRir === "" ? null : Number(rawRir);
+          const safeRir =
+            parsedRir !== null && Number.isFinite(parsedRir)
+              ? Math.max(0, Math.min(5, Math.round(parsedRir * 2) / 2))
+              : null;
+
           return {
             exercise_id: item.exercise.id,
             superset_group: item.superset_group || null,
-            target_sets: Math.max(1, Number(item.target_sets) || 3),
+            set_protocol: item.set_protocol,
+            target_sets: Math.max(1, Number(item.target_sets) || 1),
             target_reps_min: repsMin,
             target_reps_max: normalizedMax,
             target_duration_seconds: item.target_duration_seconds
               ? Number(item.target_duration_seconds)
               : null,
-            target_rir: item.target_rir === "" ? null : Number(item.target_rir),
+            target_weight_kg: safeWeight,
+            tempo: item.tempo.trim() || null,
+            target_rir: safeRir,
             target_rest_seconds: Math.max(
               10,
               Math.min(600, Number(item.target_rest_seconds) || defaultRestSeconds)
@@ -190,10 +260,11 @@ export function RoutineEditor({
       });
       router.push("/rutinas");
       router.refresh();
-    } catch {
+    } catch (err) {
       toast({
         title: "Error al guardar la rutina",
-        description: "Inténtalo nuevamente.",
+        description:
+          err instanceof Error ? err.message : "Inténtalo nuevamente.",
         variant: "error",
       });
     } finally {
@@ -253,6 +324,41 @@ export function RoutineEditor({
 
             <div className="grid gap-4 sm:grid-cols-3">
               <div className="space-y-2 sm:col-span-2">
+                <Label>Fase del ciclo (opcional)</Label>
+                <Select value={phaseId} onValueChange={setPhaseId}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Sin fase asignada" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">Sin fase asignada (independiente)</SelectItem>
+                    {phaseOptions.map((opt) => (
+                      <SelectItem key={opt.id} value={opt.id}>
+                        {opt.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label>Día programado (opcional)</Label>
+                <Select value={dayOfWeek} onValueChange={setDayOfWeek}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Sin día fijo" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">Sin día fijo</SelectItem>
+                    {DAY_OF_WEEK_ORDER.map((d) => (
+                      <SelectItem key={d} value={String(d)}>
+                        {DAY_OF_WEEK_LABELS[d]}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-3">
+              <div className="space-y-2 sm:col-span-2">
                 <Label htmlFor="tpl-desc">Descripción (opcional)</Label>
                 <Textarea
                   id="tpl-desc"
@@ -276,6 +382,31 @@ export function RoutineEditor({
                 />
               </div>
             </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="tpl-warmup">Calentamiento del día (opcional)</Label>
+                <Textarea
+                  id="tpl-warmup"
+                  value={warmupNotes}
+                  onChange={(e) => setWarmupNotes(e.target.value)}
+                  placeholder="Ej. 5-8 min movilidad articular + 2 series ligeras de aproximación..."
+                  rows={2}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="tpl-safety">
+                  Seguridad / Semáforo y reglas del día (opcional)
+                </Label>
+                <Textarea
+                  id="tpl-safety"
+                  value={safetyNotes}
+                  onChange={(e) => setSafetyNotes(e.target.value)}
+                  placeholder="Ej. Molestia 0-1 normal; 2-3 bajar carga; ≥4 detener variante y sustituir..."
+                  rows={2}
+                />
+              </div>
+            </div>
           </CardContent>
         </Card>
 
@@ -293,8 +424,8 @@ export function RoutineEditor({
           {items.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-border-strong bg-surface p-8 text-center">
               <p className="text-sm text-text-secondary">
-                Añade ejercicios para definir series objetivo, rango de repeticiones, RIR
-                y descansos.
+                Añade ejercicios para definir series, protocolo, carga objetivo, tempo,
+                RIR y descansos.
               </p>
             </div>
           ) : (
@@ -303,11 +434,12 @@ export function RoutineEditor({
                 const isTime =
                   item.exercise.tracking_type === "duration_only" ||
                   item.exercise.tracking_type === "distance_duration";
+                const isLadder = item.set_protocol === "ladder_3_7";
                 return (
                   <Card key={item.localId} className="p-4">
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div className="min-w-0">
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                           <span className="text-xs font-bold text-text-muted tabular-nums">
                             #{idx + 1}
                           </span>
@@ -316,6 +448,11 @@ export function RoutineEditor({
                           </h3>
                           {item.superset_group ? (
                             <Badge variant="accent">Superserie {item.superset_group}</Badge>
+                          ) : null}
+                          {item.set_protocol !== "standard" ? (
+                            <Badge variant="outline">
+                              {SET_PROTOCOL_SHORT_LABELS[item.set_protocol]}
+                            </Badge>
                           ) : null}
                         </div>
                         <p className="mt-0.5 text-xs text-text-secondary">
@@ -362,9 +499,32 @@ export function RoutineEditor({
                       </div>
                     </div>
 
-                    <div className="mt-4 grid gap-3 sm:grid-cols-5">
+                    <div className="mt-4 grid gap-3 sm:grid-cols-6">
+                      <div className="space-y-1 sm:col-span-2">
+                        <Label>Protocolo</Label>
+                        <Select
+                          value={item.set_protocol}
+                          onValueChange={(v) =>
+                            handleProtocolChange(item, v as SetProtocol)
+                          }
+                        >
+                          <SelectTrigger>
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {(Object.keys(SET_PROTOCOL_LABELS) as SetProtocol[]).map(
+                              (key) => (
+                                <SelectItem key={key} value={key}>
+                                  {SET_PROTOCOL_LABELS[key]}
+                                </SelectItem>
+                              )
+                            )}
+                          </SelectContent>
+                        </Select>
+                      </div>
+
                       <div className="space-y-1">
-                        <Label>Series</Label>
+                        <Label>{isLadder ? "Vueltas" : "Series"}</Label>
                         <Input
                           type="number"
                           min="1"
@@ -428,26 +588,58 @@ export function RoutineEditor({
                       )}
 
                       <div className="space-y-1">
-                        <Label>RIR objetivo</Label>
-                        <Select
+                        <Label>RIR obj.</Label>
+                        <Input
+                          type="number"
+                          min="0"
+                          max="5"
+                          step="0.5"
+                          inputMode="decimal"
                           value={item.target_rir}
-                          onValueChange={(v) =>
-                            updateItem(item.localId, { target_rir: v })
+                          onChange={(e) =>
+                            updateItem(item.localId, { target_rir: e.target.value })
                           }
-                        >
-                          <SelectTrigger className="tabular-nums">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {RIR_OPTIONS.map((rir) => (
-                              <SelectItem key={rir} value={String(rir)}>
-                                RIR {rir >= 4 ? "4+" : rir}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
+                          placeholder="2"
+                          className="tabular-nums"
+                        />
                       </div>
+                    </div>
 
+                    {isLadder ? (
+                      <p className="mt-2 text-xs text-accent">
+                        Al iniciar la sesión, 1 vuelta genera automáticamente 5 peldaños
+                        (3-4-5-6-7 reps) con micropausa de 15 s entre peldaños.
+                      </p>
+                    ) : null}
+
+                    <div className="mt-3 grid gap-3 sm:grid-cols-4">
+                      <div className="space-y-1">
+                        <Label>Carga / Lastre obj. (kg)</Label>
+                        <Input
+                          type="number"
+                          min="0"
+                          step="0.5"
+                          inputMode="decimal"
+                          value={item.target_weight_kg}
+                          onChange={(e) =>
+                            updateItem(item.localId, {
+                              target_weight_kg: e.target.value,
+                            })
+                          }
+                          placeholder="Opcional"
+                          className="tabular-nums"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label>Tempo</Label>
+                        <Input
+                          value={item.tempo}
+                          onChange={(e) =>
+                            updateItem(item.localId, { tempo: e.target.value })
+                          }
+                          placeholder="Ej. 3-1-1"
+                        />
+                      </div>
                       <div className="space-y-1">
                         <Label>Descanso (s)</Label>
                         <Input
@@ -463,9 +655,6 @@ export function RoutineEditor({
                           className="tabular-nums"
                         />
                       </div>
-                    </div>
-
-                    <div className="mt-3 grid gap-3 sm:grid-cols-3">
                       <div className="space-y-1">
                         <Label>Superserie</Label>
                         <Select
@@ -489,16 +678,17 @@ export function RoutineEditor({
                           </SelectContent>
                         </Select>
                       </div>
-                      <div className="space-y-1 sm:col-span-2">
-                        <Label>Nota del ejercicio</Label>
-                        <Input
-                          value={item.notes}
-                          onChange={(e) =>
-                            updateItem(item.localId, { notes: e.target.value })
-                          }
-                          placeholder="Ej. Pausa de 1 s abajo, agarre neutro..."
-                        />
-                      </div>
+                    </div>
+
+                    <div className="mt-3 space-y-1">
+                      <Label>Nota técnica del ejercicio</Label>
+                      <Input
+                        value={item.notes}
+                        onChange={(e) =>
+                          updateItem(item.localId, { notes: e.target.value })
+                        }
+                        placeholder="Ej. Pausa de 1 s abajo, agarre neutro, progresión doble..."
+                      />
                     </div>
                   </Card>
                 );

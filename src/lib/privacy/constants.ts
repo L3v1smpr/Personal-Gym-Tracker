@@ -19,6 +19,8 @@ export interface PortabilityExportInput {
   profile: Record<string, unknown> | null;
   consentLogs: Record<string, unknown>[];
   customExercises: Record<string, unknown>[];
+  trainingPrograms?: Record<string, unknown>[];
+  trainingPhases?: Record<string, unknown>[];
   templates: Record<string, unknown>[];
   templateExercises: Record<string, unknown>[];
   sessions: Record<string, unknown>[];
@@ -29,9 +31,11 @@ export interface PortabilityExportInput {
 
 export function buildPortabilityPayload(input: PortabilityExportInput) {
   const exportedAt = (input.exportedAt ?? new Date()).toISOString();
+  const trainingPrograms = input.trainingPrograms ?? [];
+  const trainingPhases = input.trainingPhases ?? [];
   return {
     metadata: {
-      schemaVersion: "1.0",
+      schemaVersion: "1.1",
       application: "FuerzaLog",
       legalBasis: PRIVACY_LAW_REFERENCE,
       policyVersion: PRIVACY_POLICY_VERSION,
@@ -47,6 +51,8 @@ export function buildPortabilityPayload(input: PortabilityExportInput) {
     privacyConsentLogs: input.consentLogs,
     data: {
       customExercises: input.customExercises,
+      trainingPrograms,
+      trainingPhases,
       workoutTemplates: input.templates,
       templateExercises: input.templateExercises,
       workoutSessions: input.sessions,
@@ -56,6 +62,8 @@ export function buildPortabilityPayload(input: PortabilityExportInput) {
     counts: {
       consentLogs: input.consentLogs.length,
       customExercises: input.customExercises.length,
+      trainingPrograms: trainingPrograms.length,
+      trainingPhases: trainingPhases.length,
       workoutTemplates: input.templates.length,
       templateExercises: input.templateExercises.length,
       workoutSessions: input.sessions.length,
